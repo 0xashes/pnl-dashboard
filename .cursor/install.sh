@@ -9,13 +9,19 @@ WEB_DIR="$ROOT/apps/web"
 
 echo "==> Backend: Python virtualenv + dependencies"
 cd "$API_DIR"
-# The default image ships CPython but not the venv module; install it once if missing.
-if ! python3 -m venv --help >/dev/null 2>&1; then
-  echo "    python3 venv module missing, installing python3-venv..."
+
+# The default base image ships CPython without the venv bootstrap module (ensurepip).
+# `python3 -m venv --help` still succeeds in that state, so probe ensurepip directly.
+if ! python3 -c "import ensurepip" >/dev/null 2>&1; then
+  echo "    ensurepip missing, installing the python venv package..."
+  PYVER="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
   sudo apt-get update -qq
-  sudo apt-get install -y python3-venv
+  sudo apt-get install -y "python${PYVER}-venv" python3-venv
 fi
-if [ ! -x ".venv/bin/python" ]; then
+
+# Recreate the venv if it is absent or broken (missing pip).
+if [ ! -x ".venv/bin/python" ] || ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
+  rm -rf .venv
   python3 -m venv .venv
 fi
 # shellcheck disable=SC1091
